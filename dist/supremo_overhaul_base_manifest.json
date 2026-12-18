@@ -1,0 +1,346 @@
+{
+  "builtAt": "2026-12-18T04:05:20.055Z",
+  "a3Filename": "SupremoOverhaul_Base.a3",
+  "a3SizeBytes": 10651,
+  "distPath": "E:\\fc6\\fc6_supremo_overhaul\\dist\\SupremoOverhaul_Base.a3",
+  "installerPath": "E:\\fc6\\fc6_gear_perk_studio\\tools\\FCModInstaller\\FCModInstaller\\ModifiedFilesFC6\\SupremoOverhaul_Base.a3",
+  "compositePlanName": "supremo_ultimate_buff",
+  "compositePlanHashHex": "89EC5D64",
+  "mergedBonuses": [
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 17,
+      "value": 0.5
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 18,
+      "value": 0.5
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 44,
+      "value": 0.5
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 199,
+      "value": 0.550000011920929
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 64,
+      "value": 2
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 41,
+      "value": 0.25
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 438,
+      "value": 1
+    },
+    {
+      "sourcePlan": "juggernaut",
+      "attrId": 457,
+      "value": 2
+    },
+    {
+      "sourcePlan": "firebombplan",
+      "attrId": 42,
+      "value": 1
+    },
+    {
+      "sourcePlan": "torreta",
+      "attrId": 4,
+      "value": 1
+    }
+  ],
+  "countersTemplates": [
+    {
+      "fullName": "CountersService:Counters.CountersService",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.DLC_Joseph",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.DLC_Pagan",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.DLC_Vaas",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.DLC_Y2",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.IGE_SP_COOP",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    },
+    {
+      "fullName": "CountersService:Counters.CountersService.Multi",
+      "oldDamageDuringReviveMultiplier": 0.5,
+      "newValue": 0
+    }
+  ],
+  "reviveTemplates": [
+    {
+      "fullName": "ReviveService:Revive.ReviveService",
+      "oldValues": {
+        "fSelfReviveCooldownTime": 10,
+        "fDamageModifierFactorReviving": 1,
+        "fInvincibleTimePostRevived": 2.5,
+        "fMaxWaterDepthForRevive": 0.4000000059604645
+      }
+    },
+    {
+      "fullName": "ReviveService:Revive.ReviveService.Coop",
+      "oldValues": {
+        "fSelfReviveCooldownTime": 10,
+        "fDamageModifierFactorReviving": 1,
+        "fInvincibleTimePostRevived": 2.5,
+        "fMaxWaterDepthForRevive": 0.4000000059604645
+      }
+    },
+    {
+      "fullName": "ReviveService:Revive.ReviveService.Coop.Assaults",
+      "oldValues": {
+        "fSelfReviveCooldownTime": 10,
+        "fDamageModifierFactorReviving": 1,
+        "fInvincibleTimePostRevived": 2.5,
+        "fMaxWaterDepthForRevive": 0.800000011920929
+      }
+    },
+    {
+      "fullName": "ReviveService:Revive.ReviveService.DLC_Zombies",
+      "oldValues": {
+        "fSelfReviveCooldownTime": 10,
+        "fDamageModifierFactorReviving": 1,
+        "fInvincibleTimePostRevived": 2.5,
+        "fMaxWaterDepthForRevive": 0.4000000059604645
+      }
+    },
+    {
+      "fullName": "ReviveService:Revive.ReviveService.Multi",
+      "oldValues": {
+        "fSelfReviveCooldownTime": 10,
+        "fDamageModifierFactorReviving": 1,
+        "fInvincibleTimePostRevived": 2.5,
+        "fMaxWaterDepthForRevive": 9001
+      }
+    }
+  ],
+  "poisonStrikeTuning": {
+    "template": "WeaponProperties:FC6.PoisonStrikeWeapon",
+    "oldBusyDuration": 0.6660000085830688,
+    "newBusyDuration": 0.4,
+    "oldFireRateFloat": 125,
+    "newFireRateFloat": 150,
+    "oldBurstTimespanOverride": 2,
+    "newBurstTimespanOverride": 1.2
+  },
+  "backpacks": [
+    {
+      "id": "9015275062337748",
+      "name": "Medic",
+      "mode": "CompositeBuff_SelfRevive_NoFireAirJump",
+      "superDuration": 30,
+      "bonusPlan": "supremo_ultimate_buff",
+      "addedSelfRevivePassive": false,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015327812260798",
+      "name": "Triada",
+      "mode": "CompositeBuff_SelfRevive_NoFireAirJump",
+      "superDuration": 30,
+      "bonusPlan": "supremo_ultimate_buff",
+      "addedSelfRevivePassive": true,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015275065144486",
+      "name": "Fire_Propagator",
+      "mode": "Furioso_VanillaDurationWithFire",
+      "airJumpDuration": 0.3
+    },
+    {
+      "id": "9015555976633548",
+      "name": "LEM0020/Fire_Propagator_LEM0020",
+      "mode": "Furioso_VanillaDurationWithFire",
+      "airJumpDuration": 0.3
+    },
+    {
+      "id": "9015275065495359",
+      "name": "Exterminator",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015275064408347",
+      "name": "ThunderGod",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015327924521410",
+      "name": "Mobile_Shield_Tank",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015327923950609",
+      "name": "Hunter",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015327924946981",
+      "name": "Recon_Stealth",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015424845057945",
+      "name": "Explosive Sniper",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015424845023159",
+      "name": "Big Show",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015424845072775",
+      "name": "Headbanger",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015429287843129",
+      "name": "DLC/DLC_Vaas_Backpack",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015458812630724",
+      "name": "DLC/DLC_Pagan_Backpack",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015458812642079",
+      "name": "DLC/DLC_Joseph_Backpack",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    },
+    {
+      "id": "9015611525403033",
+      "name": "DLC/DLCY2_Backpack",
+      "mode": "AllSupremos_BoostedNoFire",
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015993000000001"
+    }
+  ],
+  "lookCollections": [
+    {
+      "label": "Medic_Backpack_04_U",
+      "collectionId": "9015398698331579",
+      "vanillaCount": 4,
+      "appendedCount": 25,
+      "finalCount": 29
+    },
+    {
+      "label": "Triada_Backpack_08_U",
+      "collectionId": "9015398807078347",
+      "vanillaCount": 4,
+      "appendedCount": 25,
+      "finalCount": 29
+    }
+  ],
+  "officialLookIds": [
+    "9015398692541405",
+    "9015398692664285",
+    "9015398692694156",
+    "9015398692639385",
+    "9015398696184269",
+    "9015398693453543",
+    "9015398696123704",
+    "9015398696152501",
+    "9015398697177024",
+    "9015398697212532",
+    "9015398697240490",
+    "9015398697275674",
+    "9015398698474251",
+    "9015398698273442",
+    "9015398698433371",
+    "9015398698402497",
+    "9015398702265072",
+    "9015398702634956",
+    "9015398702676583",
+    "9015398702658560",
+    "9015398704962622",
+    "9015398704993499",
+    "9015398704553067",
+    "9015398704919471",
+    "9015398807521028",
+    "9015398807571693",
+    "9015398807592837",
+    "9015398807545096",
+    "9015555994048121"
+  ],
+  "spxGrids": [
+    {
+      "path": "ui\\zeta\\phoenix\\sources\\widgets\\gearselectgridsection_3d5d9d3b-1fd0-461c-a97f-9c3998a7c48e.spx",
+      "size": 6371,
+      "rowOffset": 3281,
+      "cols": 5,
+      "oldRows": 6,
+      "newRows": 99,
+      "oldCapacity": 30,
+      "newCapacity": 495,
+      "toDatFiles": [
+        "common.fat",
+        "worlds\\installpkg.fat"
+      ]
+    },
+    {
+      "path": "ui\\zeta\\phoenix\\sources\\widgets\\gearselectitemselection_4b41e416-4b72-4e22-88a0-3966e2df1e4c.spx",
+      "size": 7363,
+      "rowOffset": 3878,
+      "cols": 4,
+      "oldRows": 6,
+      "newRows": 99,
+      "oldCapacity": 24,
+      "newCapacity": 396,
+      "toDatFiles": [
+        "common.fat"
+      ]
+    }
+  ]
+}

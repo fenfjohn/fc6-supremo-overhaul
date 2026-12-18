@@ -1,0 +1,12 @@
+# Build & temp artifacts
+scratch/
+*.bak*
+*.log
+*.exe
+*.lib
+*.pdb
+
+# Release archives & compiled binaries (distributed via GitHub Releases)
+dist/*.zip
+dist/*.a3
+dist/native/*.dll
