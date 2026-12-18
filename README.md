@@ -12,7 +12,7 @@ A comprehensive two-layer rework of *Far Cry 6* Supremo backpacks — combining 
 - **Boosted No-Fire Air Jump on All 16 Player Supremos**: `fMaxSpeed` `15 -> 32`, `fMaxAcceleration` `250 -> 600`, `fMaxHeight` `1.2 -> 2.5` (preserving crisp `0.30s` vanilla burst cadence). *Furioso* retains its flame trail; all other 14 player Supremos gain clean No-Fire Air Jump (`Gadgets/Jetpack_NoFire`).
 - **30s Non-Stacking Composite Buff (`supremo_ultimate_buff`)** on **Médico** & **Triador**: merges Gladiador (`juggernaut`), Furioso (`firebombplan`), and Volta (`torreta`) bonus attributes, and grants Triador passive Self-Revive (`flag_allowselfrevive`).
 - **Downed & Self-Revive Safety**: zeroed downed/revive damage multiplier, `0s` self-revive cooldown, `6.0s` post-revive invulnerability, and `100m` water self-revive depth across all 7 `CountersService` and 5 `ReviveService` templates.
-- **All 29 Official Supremo Appearances**: unlocked for Equip on Médico and Triador (vanilla unlock progression preserved) + expanded Phoenix UI grid (`6 -> 99` rows).
+- **Cross-Category Supremo Transmog (All 29 Official Appearances)**: Freely swap the appearance of **Médico** and **Triador** to **any skin from any Supremo category/type** across all 29 official appearances (vanilla unlock progression preserved) + expanded Phoenix UI grid (`6 -> 99` rows).
 - **Accelerated Fantasma Salvo**: compresses `PoisonStrike` cadence (`fBusyDuration` `0.666s -> 0.40s`, `fFireBurstTimespanOverride` `2.0s -> 1.20s`) so combos finish cleanly inside Médico's `3.233s` animation.
 
 ### Layer 2 — Optional Native C++ Plugin (`fc6_supremo_overhaul.dll` + `version.dll`)
@@ -50,7 +50,7 @@ A comprehensive two-layer rework of *Far Cry 6* Supremo backpacks — combining 
 
 **《孤岛惊魂 6》破敌背包综合强化（Supremo Overhaul）** 采用「`.a3` 基础数据界面补丁 + 零依赖原生 C++ 插件」双层架构：
 
-- **第一层（`SupremoOverhaul_Base.a3`）**：全 16 个玩家背包强化无火空中跳跃（仅狱炎人保留火焰）；济世医与三圣使者获得 30 秒不可叠加综合增益；全模板倒地与自拉安全调优（0 冷却、起身后 6 秒无敌、100 米深水可自拉）；全 29 套官方破敌背包外观整合 + 99 行菜单解锁；毒幽灵齐射周期加速。
+- **第一层（`SupremoOverhaul_Base.a3`）**：全 16 个玩家背包强化无火空中跳跃（仅狱炎人保留火焰）；济世医与三圣使者获得 30 秒不可叠加综合增益；全模板倒地与自拉安全调优（0 冷却、起身后 6 秒无敌、100 米深水可自拉）；**可以随意替换三圣背包和济世医背包的皮肤为任意类别背包的任意皮肤**（全 29 套官方破敌背包外观跨类别整合 + 99 行菜单解锁）；毒幽灵齐射周期加速。
 - **第二层（`fc6_supremo_overhaul.dll` + 升级版多插件 `version.dll`）**：
   - **济世医四合一连携**：起手瞬间装填并驱动异步弹体池依次发射「轰杀猩 5 发追踪火箭 -> 毒幽灵 3 轮毒气」，同步释放「万伏雷蓝色 EMP 冲击波 + 狱炎人烈焰光环 + 角斗士 +200 过量治疗 + 30 秒治疗灭火光环」，全程无三圣滤镜、自带 3 秒防自伤窗口。
   - **三圣使者强化**：保留穿墙透视与穿墙射击 + 综合 Buff，附加 +200 过量治疗与 30 秒持续治疗灭火光环（不放四合一攻击技）。
