@@ -24,7 +24,7 @@ A comprehensive two-layer rework of *Far Cry 6* Supremo backpacks — combining 
   - Re-triggering while active refreshes duration cleanly without stacking.
   - Automatically reads your Supremo keybind from `remappings.xml` (or controller `LB+RB`) so pressing it again after the animation ends cancels the active Super cleanly (`ProtectManualCancelDuringAnim = 1`).
   - Safe async callback lifecycle cleanup prevents freezes on menus or fast travel.
-- **Highest-Priority Self-Revive Override**: prevents fatal skips from fall, fire, suicide/self-blast, vehicle proximity (`stim+0x68 == 0x32`), swimming/drowning, and hidden cooldowns while strictly preserving scripted fatal QTEs and map DeathZones, with `3.0s` downed invulnerability and instant fire extinguish.
+- **Highest-Priority Self-Revive Override (Instant-Death Bypass Protection)**: Prevents fatal/instant-death hits from bypassing Médico's/Triador's Self-Revive window and causing unexpected death (covering **self-explosions/suicide, fatal falls, vehicle explosions, fire, drowning/swimming**, and hidden cooldowns), while strictly preserving scripted fatal QTEs and map DeathZones — complete with `3.0s` downed invulnerability and instant fire extinguish.
 - **Live INI Hot-Reload (`F11`) & Multi-Plugin `version.dll`**: zero dependency on DLSS or ReShade; co-loads both `peek_jump_drop_aim.dll` and `fc6_supremo_overhaul.dll`.
 
 ---
@@ -55,4 +55,4 @@ A comprehensive two-layer rework of *Far Cry 6* Supremo backpacks — combining 
   - **济世医四合一连携**：起手瞬间装填并驱动异步弹体池依次发射「轰杀猩 5 发追踪火箭 -> 毒幽灵 3 轮毒气」，同步释放「万伏雷蓝色 EMP 冲击波 + 狱炎人烈焰光环 + 角斗士 +200 过量治疗 + 30 秒治疗灭火光环」，全程无三圣滤镜、自带 3 秒防自伤窗口。
   - **三圣使者强化**：保留穿墙透视与穿墙射击 + 综合 Buff，附加 +200 过量治疗与 30 秒持续治疗灭火光环（不放四合一攻击技）。
   - **仅刷新时间 & 安全手动取消**：自动读取 `remappings.xml` 中的自定义背包键（或手柄 `LB+RB`），动画与齐射期防误触保护，结束后再按即可随时中止大招并进入冷却。
-  - **最高优先级自拉保护 & F11 实时热重载**：全面拦截坠落/火焰/自爆/载具/溺水/冷却跳过（保留剧情 QTE 与越界死亡区），支持 `F11` 实时重载 INI 配置，且新版 `version.dll` 可同时自动双加载 `peek_jump_drop_aim.dll`。
+  - **最高优先级自拉保护（防即死伤害绕过复活窗口） & F11 实时热重载**：**可以防止即死伤害绕过济世医（及三圣）复活窗口导致意外死亡**（全面拦截**自爆、坠亡、车辆殉爆、淹溺**、火焰与隐藏冷却跳过，强行保送进入自拉倒地并提供 3 秒倒地无敌与自动灭火，同时保留剧情 QTE 与越界死亡区）；支持 `F11` 实时重载 INI 配置，且新版 `version.dll` 可同时自动双加载 `peek_jump_drop_aim.dll`。
