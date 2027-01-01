@@ -1,13 +1,20 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 const crypto = require('crypto');
 
-const DLL_PATH = 'E:\\fc6\\fc6_supremo_overhaul\\dist\\native\\fc6_supremo_overhaul.dll';
-const PROXY_PATH = 'E:\\fc6\\fc6_supremo_overhaul\\dist\\native\\version.dll';
-const INI_PATH = 'E:\\fc6\\fc6_supremo_overhaul\\dist\\native\\fc6_supremo_overhaul.ini';
-const CPP_PATH = 'E:\\fc6\\fc6_supremo_overhaul\\native\\supremo_overhaul.cpp';
-const FC_DLL_PATH = 'E:\\fc6\\Far Cry 6\\bin\\FC_m64d3d12.dll';
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const GAME_DIR = process.env.FC6_GAME_DIR || path.resolve(PROJECT_ROOT, '..', 'Far Cry 6');
+
+const DLL_PATH = path.join(PROJECT_ROOT, 'dist', 'native', 'fc6_supremo_overhaul.dll');
+const PROXY_PATH = path.join(PROJECT_ROOT, 'dist', 'native', 'dinput8.dll');
+const INI_PATH = path.join(PROJECT_ROOT, 'dist', 'native', 'fc6_supremo_overhaul.ini');
+const CPP_PATH = path.join(PROJECT_ROOT, 'native', 'supremo_overhaul.cpp');
+const FC_DLL_PATHS = [
+  path.join(GAME_DIR, 'bin', 'FC_m64d3d12.dll'),
+  path.join(GAME_DIR, 'bin_plus', 'FC_m64d3d12.dll'),
+];
 
 function assert(cond, msg) {
   if (!cond) throw new Error(`ASSERTION FAILED: ${msg}`);
@@ -90,7 +97,7 @@ function checkStandaloneImports(imports, label) {
 }
 
 function main() {
-  console.log('=== Verifying fc6_supremo_overhaul.dll, Multi-Plugin version.dll & FC_m64d3d12.dll Signatures ===');
+  console.log('=== Verifying fc6_supremo_overhaul.dll, Multi-Plugin dinput8.dll & FC_m64d3d12.dll Signatures ===');
 
   // 1. Check fc6_supremo_overhaul.dll PE
   const dllBuf = fs.readFileSync(DLL_PATH);
@@ -101,66 +108,39 @@ function main() {
   checkStandaloneImports(dllPe.imports, 'fc6_supremo_overhaul.dll');
   console.log(`[PASS] fc6_supremo_overhaul.dll valid x64 DLL (${(dllBuf.length / 1024).toFixed(1)} KB, sha256=${sha.slice(0, 16)}, imports: ${dllPe.imports.join(', ')})`);
 
-  // 2. Check multi-plugin version.dll PE + all 17 exact exports
+  // 2. Check unified Steam-compatible multi-plugin dinput8.dll PE + all 6 exact exports
   const proxyBuf = fs.readFileSync(PROXY_PATH);
+  const proxySha = crypto.createHash('sha256').update(proxyBuf).digest('hex');
   const proxyPe = parsePE(proxyBuf);
-  assert((proxyPe.chars & 0x2000) !== 0, 'version.dll missing DLL bit');
+  assert((proxyPe.chars & 0x2000) !== 0, 'dinput8.dll missing DLL bit');
   const expectedProxyExports = [
-    'GetFileVersionInfoA', 'GetFileVersionInfoByHandle',
-    'GetFileVersionInfoExA', 'GetFileVersionInfoExW',
-    'GetFileVersionInfoSizeA', 'GetFileVersionInfoSizeExA',
-    'GetFileVersionInfoSizeExW', 'GetFileVersionInfoSizeW',
-    'GetFileVersionInfoW', 'VerFindFileA', 'VerFindFileW',
-    'VerInstallFileA', 'VerInstallFileW', 'VerLanguageNameA',
-    'VerLanguageNameW', 'VerQueryValueA', 'VerQueryValueW',
+    'DirectInput8Create',
+    'DllCanUnloadNow',
+    'DllGetClassObject',
+    'DllRegisterServer',
+    'DllUnregisterServer',
+    'GetdfDIJoystick',
   ];
-  assert(proxyPe.exports.length === 17, `Expected 17 exports on version.dll, got ${proxyPe.exports.length}`);
+  assert(proxyPe.exports.length === 6, `Expected 6 exports on dinput8.dll, got ${proxyPe.exports.length}: ${proxyPe.exports.join(', ')}`);
   for (const exp of expectedProxyExports) {
-    assert(proxyPe.exports.includes(exp), `version.dll missing export ${exp}`);
+    assert(proxyPe.exports.includes(exp), `dinput8.dll missing export ${exp}`);
   }
-  checkStandaloneImports(proxyPe.imports, 'version.dll');
-  console.log(`[PASS] Multi-plugin version.dll valid x64 DLL (${(proxyBuf.length / 1024).toFixed(1)} KB, all 17 exports exact, imports: ${proxyPe.imports.join(', ')})`);
+  checkStandaloneImports(proxyPe.imports, 'dinput8.dll');
+  console.log(`[PASS] Unified multi-plugin dinput8.dll valid x64 DLL (${(proxyBuf.length / 1024).toFixed(1)} KB, sha256=${proxySha.slice(0, 16)}, all 6 exports exact, imports: ${proxyPe.imports.join(', ')})`);
 
   // 3. Check INI
   const iniTxt = fs.readFileSync(INI_PATH, 'utf8');
   for (const key of [
-    '[General]', 'HotReloadKey = 0x7A', 'EnableManualCancelOnSecondPress = 1', 'ProtectManualCancelDuringAnim = 1', 'ManualCancelDebounceSeconds = 0.40',
+    '[General]', 'HotReloadKey = 0x7A', 'EnableManualCancelOnSecondPress = 1', 'ProtectManualCancelDuringAnim = 1', 'ManualCancelDebounceSeconds = 0.40', 'AutoRepairFishingRodSlots = 1',
     '[Medic]', 'EnableMedicCombo = 1', 'EarlyLaunchOnAnimStart = 1', 'ExterminadorBurstSeconds = 1.00', 'SelfDamageImmunitySeconds = 3.0',
-    '[Triador]', 'EnableTriadorEnhancement = 1', 'ContinuousAreaHeal = 1',
+    '[Triador]', 'EnableTriadorEnhancement = 1', 'ContinuousAreaHeal = 1', 'PreserveLaVaritaAmmo = 1',
     '[SelfRevive]', 'EnablePriorityOverride = 1', 'DownedInvulSeconds = 3.0', 'PostReviveInvulSeconds = 6.0',
   ]) {
     assert(iniTxt.includes(key), `INI missing required entry "${key}"`);
   }
   console.log(`[PASS] Default INI valid (${iniTxt.length} bytes)`);
 
-  // 4. Verify EVERY hook prologue and helper signature in supremo_overhaul.cpp against live FC_m64d3d12.dll
-  const fd = fs.openSync(FC_DLL_PATH, 'r');
-  const hdr = Buffer.alloc(0x1000);
-  fs.readSync(fd, hdr, 0, 0x1000, 0);
-  const peOff = hdr.readUInt32LE(0x3c);
-  const numSec = hdr.readUInt16LE(peOff + 6);
-  const optSize = hdr.readUInt16LE(peOff + 20);
-  const secs = [];
-  for (let i = 0; i < numSec; i++) {
-    const o = peOff + 24 + optSize + i * 40;
-    secs.push({
-      va: hdr.readUInt32LE(o + 12),
-      rsize: hdr.readUInt32LE(o + 16),
-      raw: hdr.readUInt32LE(o + 20),
-    });
-  }
-  const toRawFC = rva => {
-    for (const s of secs) if (rva >= s.va && rva < s.va + s.rsize) return s.raw + (rva - s.va);
-    return -1;
-  };
-  const readFC = (rva, len) => {
-    const raw = toRawFC(rva);
-    assert(raw >= 0, `RVA 0x${rva.toString(16)} out of range`);
-    const b = Buffer.alloc(len);
-    fs.readSync(fd, b, 0, len, raw);
-    return b;
-  };
-
+  // 4. Verify EVERY hook prologue and helper signature in supremo_overhaul.cpp against live FC_m64d3d12.dll (bin + bin_plus)
   const cpp = fs.readFileSync(CPP_PATH, 'utf8');
   const getConstRva = name => {
     const m = cpp.match(new RegExp(`constexpr\\s+uintptr_t\\s+${name}\\s*=\\s*0x([0-9a-fA-F]+);`));
@@ -182,6 +162,24 @@ function main() {
     ['kRva_ManageDeathOrDown', 'kPrologue_ManageDeathOrDown'],
     ['kRva_HandleDamageStim', 'kPrologue_HandleDamageStim'],
     ['kRva_OnEnterSupremoState', 'kPrologue_OnEnterSupremoState'],
+    ['kRva_IsTargetInDeepWaterOrSwimming', 'kPrologue_IsTargetInDeepWaterOrSwimming'],
+    ['kRva_CanTriggerSuper', 'kPrologue_CanTriggerSuper'],
+    ['kRva_SetIsDead', 'kPrologue_SetIsDead'],
+    ['kRva_ApplyDamage', 'kPrologue_ApplyDamage'],
+    ['kRva_HunterVision_v13', 'kPrologue_HunterVision_v13'],
+    ['kRva_CRpgGearGrid_ValidateGridDesc', 'kPrologue_CRpgGearGrid_ValidateGridDesc'],
+    ['kRva_CRpgInventoryItem_Unpack', 'kPrologue_CRpgInventoryItem_Unpack'],
+    ['kRva_CRpgGearGrid_InitOrReconcile', 'kSig_CRpgGearGrid_InitOrReconcile'],
+    ['kRva_CRpgGearGrid_ClearColumn', 'kSig_CRpgGearGrid_ClearColumn'],
+    ['kRva_IsPawnSwimming', 'kSig_IsPawnSwimming'],
+    ['kRva_ExtinguishFire', 'kSig_ExtinguishFire'],
+    ['kRva_RequestRevive', 'kSig_RequestRevive'],
+    ['kRva_PushTriggerFloat', 'kSig_PushTriggerFloat'],
+    ['kRva_PushTriggerBool', 'kSig_PushTriggerBool'],
+    ['kRva_ClearTrigger', 'kSig_ClearTrigger'],
+    ['kRva_HasTrigger', 'kSig_HasTrigger'],
+    ['kRva_IsActionAllowed', 'kSig_IsActionAllowed'],
+    ['kRva_IsInState', 'kSig_IsInState'],
     ['kRva_StopSuper', 'kSig_StopSuper'],
     ['kRva_ISuperAbility_Factory', 'kSig_ISuperAbility_Factory'],
     ['kRva_HasBonusFlag', 'kSig_HasBonusFlag'],
@@ -202,6 +200,7 @@ function main() {
     ['kRva_PoolUpdate', 'kSig_PoolUpdate'],
     ['kRva_Mortar_v48', 'kSig_Mortar_v48'],
     ['kRva_Mortar_v50', 'kSig_Mortar_v50'],
+    ['kRva_Artillery_VFXStop', 'kSig_Artillery_VFXStop'],
     ['kRva_GetPawn', 'kSig_GetPawn'],
     ['kRva_GetCounters', 'kSig_GetCounters'],
     ['kRva_Adrenaline_v12', 'kSig_Adrenaline_v12'],
@@ -217,29 +216,136 @@ function main() {
     ['kRva_Medic_v12', 'kSig_Medic_v12'],
     ['kRva_Medic_v13', 'kSig_Medic_v13'],
     ['kRva_Medic_v4', 'kSig_Medic_v4'],
+    ['kRva_FindLocalPlayerByEntId', 'kSig_FindLocalPlayerByEntId'],
+    ['kRva_IsPlayerLocal', 'kSig_IsPlayerLocal'],
+    ['kRva_OnNetReplicatedSuperState', 'kPrologue_OnNetReplicatedSuperState'],
+    ['kRva_CNetObjectRef_IsValid', 'kSig_CNetObjectRef_IsValid'],
+    ['kRva_IsValidItemDescriptorRef', 'kSig_IsValidItemDescriptorRef'],
+    ['kRva_IsLocalPlayerHandle', 'kSig_IsLocalPlayerHandle'],
+    ['kRva_GetHunterVisionWpnItemId', 'kSig_GetHunterVisionWpnItemId'],
+    ['kRva_GetWpnCompByItemId', 'kSig_GetWpnCompByItemId'],
   ];
 
-  for (const [rvaName, arrName] of checks) {
-    const rva = getConstRva(rvaName);
-    const expected = getByteArray(arrName);
-    const actual = readFC(rva, expected.length);
-    assert(actual.equals(expected), `Signature mismatch for ${rvaName} @ 0x${rva.toString(16)}! Actual=${actual.toString('hex')}`);
-    console.log(`[PASS] Signature match: ${rvaName} @ 0x${rva.toString(16)} (${expected.length}B exact)`);
-  }
-
-  // Also check StartSuper & TryStartSuper RIP-relative targets resolve strictly to kRva_Global_InvalidDbRef
   const invalidRefRva = getConstRva('kRva_Global_InvalidDbRef');
-  for (const [name, prefixLen] of [['kRva_StartSuper', 10], ['kRva_TryStartSuper', 6]]) {
-    const rva = getConstRva(name);
-    const b = readFC(rva, prefixLen + 7);
-    assert(b[prefixLen] === 0x48 && b[prefixLen + 1] === 0x8b && b[prefixLen + 2] === 0x05, `Expected 48 8B 05 in ${name}`);
-    const disp = b.readInt32LE(prefixLen + 3);
-    const target = (rva + prefixLen + 7 + disp) >>> 0;
-    assert(target === invalidRefRva, `${name} RIP target 0x${target.toString(16)} != 0x${invalidRefRva.toString(16)}`);
-    console.log(`[PASS] RIP-relative target verified: ${name} -> 0x${target.toString(16)}`);
-  }
+  for (const fcPath of FC_DLL_PATHS) {
+    if (!fs.existsSync(fcPath)) {
+      console.log(`[SKIP] ${fcPath} not present`);
+      continue;
+    }
+    const fd = fs.openSync(fcPath, 'r');
+    const hdr = Buffer.alloc(0x1000);
+    fs.readSync(fd, hdr, 0, 0x1000, 0);
+    const peOff = hdr.readUInt32LE(0x3c);
+    const numSec = hdr.readUInt16LE(peOff + 6);
+    const optSize = hdr.readUInt16LE(peOff + 20);
+    const secs = [];
+    for (let i = 0; i < numSec; i++) {
+      const o = peOff + 24 + optSize + i * 40;
+      secs.push({
+        va: hdr.readUInt32LE(o + 12),
+        rsize: hdr.readUInt32LE(o + 16),
+        raw: hdr.readUInt32LE(o + 20),
+      });
+    }
+    const toRawFC = rva => {
+      for (const s of secs) if (rva >= s.va && rva < s.va + s.rsize) return s.raw + (rva - s.va);
+      return -1;
+    };
+    const readFC = (rva, len) => {
+      const raw = toRawFC(rva);
+      assert(raw >= 0, `RVA 0x${rva.toString(16)} out of range in ${fcPath}`);
+      const b = Buffer.alloc(len);
+      fs.readSync(fd, b, 0, len, raw);
+      return b;
+    };
 
-  fs.closeSync(fd);
+    console.log(`\n--- Checking ${fcPath} ---`);
+    for (const [rvaName, arrName] of checks) {
+      const rva = getConstRva(rvaName);
+      const expected = getByteArray(arrName);
+      const actual = readFC(rva, expected.length);
+      assert(actual.equals(expected), `Signature mismatch in ${fcPath} for ${rvaName} @ 0x${rva.toString(16)}! Actual=${actual.toString('hex')}`);
+    }
+    console.log(`[PASS] All ${checks.length} signatures matched 100% in ${fcPath}`);
+
+    for (const [name, prefixLen] of [['kRva_StartSuper', 10], ['kRva_TryStartSuper', 6], ['kRva_CanTriggerSuper', 7]]) {
+      const rva = getConstRva(name);
+      const b = readFC(rva, prefixLen + 7);
+      assert(b[prefixLen] === 0x48 && b[prefixLen + 1] === 0x8b && b[prefixLen + 2] === 0x05, `Expected 48 8B 05 in ${name}`);
+      const disp = b.readInt32LE(prefixLen + 3);
+      const target = (rva + prefixLen + 7 + disp) >>> 0;
+      assert(target === invalidRefRva, `${fcPath}: ${name} RIP target 0x${target.toString(16)} != 0x${invalidRefRva.toString(16)}`);
+    }
+    console.log(`[PASS] All 3 RIP-relative targets matched 0x${invalidRefRva.toString(16)} in ${fcPath}`);
+
+    // 5. Verify EVERY dynamic cross-build signature in fc6_signatures.h is STRICTLY UNIQUE (count == 1) & exact!
+    const sigHdr = fs.readFileSync(path.join(PROJECT_ROOT, 'native', 'fc6_signatures.h'), 'utf8');
+    const codeSec = secs[0];
+    const codeBuf = Buffer.alloc(codeSec.rsize);
+    fs.readSync(fd, codeBuf, 0, codeSec.rsize, codeSec.raw);
+    const arrays = new Map();
+    for (const m of sigHdr.matchAll(/static const uint8_t (\w+)\[\d+\] = \{ ([^}]+) \};/g)) {
+      arrays.set(m[1], Buffer.from(m[2].split(',').map(x => parseInt(x.trim(), 16))));
+    }
+    const findUnique = (pat, mask) => {
+      let anchorOff = -1;
+      for (let i = 0; i + 4 <= pat.length; i++) {
+        if (mask[i] && mask[i + 1] && mask[i + 2] && mask[i + 3]) { anchorOff = i; break; }
+      }
+      assert(anchorOff >= 0, 'Pattern lacks 4 contiguous solid bytes');
+      const anchor = pat.subarray(anchorOff, anchorOff + 4);
+      const hits = [];
+      let idx = 0;
+      while (idx < codeBuf.length) {
+        const f = codeBuf.indexOf(anchor, idx);
+        if (f < 0) break;
+        const base = f - anchorOff;
+        if (base >= 0 && base + pat.length <= codeBuf.length) {
+          let ok = true;
+          for (let i = 0; i < pat.length; i++) {
+            if (mask[i] && codeBuf[base + i] !== pat[i]) { ok = false; break; }
+          }
+          if (ok) { hits.push(base); if (hits.length > 2) break; }
+        }
+        idx = f + 1;
+      }
+      return hits;
+    };
+    let dynOk = 0;
+    for (const m of sigHdr.matchAll(/kSig_(\w+) = \{ "[^"]+", 0x([0-9A-Fa-f]+), (\w+), (\w+), (\d+) \};/g)) {
+      const name = m[1], hintRva = parseInt(m[2], 16), pat = arrays.get(m[3]), mask = arrays.get(m[4]);
+      const hits = findUnique(pat, mask);
+      assert(hits.length === 1 && codeSec.va + hits[0] === hintRva, `DirectSig ${name} failed in ${fcPath}: hits=${hits.map(x => '0x' + (codeSec.va + x).toString(16))}`);
+      dynOk++;
+    }
+    for (const m of sigHdr.matchAll(/kSigCall_(\w+) = \{ "[^"]+", 0x([0-9A-Fa-f]+), (\w+), (\w+), (\d+), (\d+), 0x([0-9A-Fa-f]+), (nullptr|\w+), (nullptr|\w+), (\d+) \};/g)) {
+      const name = m[1], srva = parseInt(m[2], 16), cpat = arrays.get(m[3]), cmask = arrays.get(m[4]), callOff = parseInt(m[6], 10);
+      const tgtRva = parseInt(m[7], 16), tpatName = m[8], tmaskName = m[9];
+      const hits = findUnique(cpat, cmask);
+      assert(hits.length === 1 && codeSec.va + hits[0] === srva, `CallXrefSig ${name} caller failed in ${fcPath}`);
+      const rel = codeBuf.readInt32LE(hits[0] + callOff + 1);
+      const resolved = (codeSec.va + hits[0] + callOff + 5 + rel) >>> 0;
+      assert(resolved === tgtRva, `CallXrefSig ${name} target mismatch in ${fcPath}: 0x${resolved.toString(16)} != 0x${tgtRva.toString(16)}`);
+      if (tpatName !== 'nullptr') {
+        const tpat = arrays.get(tpatName), tmask = arrays.get(tmaskName);
+        const tOff = tgtRva - codeSec.va;
+        for (let i = 0; i < tpat.length; i++) if (tmask[i]) assert(codeBuf[tOff + i] === tpat[i], `CallXrefSig ${name} target byte mismatch`);
+      }
+      dynOk++;
+    }
+    for (const m of sigHdr.matchAll(/kSigRip_(\w+) = \{ "[^"]+", 0x([0-9A-Fa-f]+), (\w+), (\w+), (\d+), (\d+), (\d+), 0x([0-9A-Fa-f]+) \};/g)) {
+      const name = m[1], srva = parseInt(m[2], 16), pat = arrays.get(m[3]), mask = arrays.get(m[4]);
+      const doff = parseInt(m[6], 10), noff = parseInt(m[7], 10), tgtRva = parseInt(m[8], 16);
+      const hits = findUnique(pat, mask);
+      assert(hits.length === 1 && codeSec.va + hits[0] === srva, `RipXrefSig ${name} ref failed in ${fcPath}`);
+      const disp = codeBuf.readInt32LE(hits[0] + doff);
+      const resolved = (codeSec.va + hits[0] + noff + disp) >>> 0;
+      assert(resolved === tgtRva, `RipXrefSig ${name} target mismatch in ${fcPath}: 0x${resolved.toString(16)} != 0x${tgtRva.toString(16)}`);
+      dynOk++;
+    }
+    console.log(`[PASS] All ${dynOk} dynamic AOB/Xref signatures verified UNIQUE (count==1) & EXACT in ${fcPath}`);
+    fs.closeSync(fd);
+  }
   console.log('\nALL NATIVE BINARY & SIGNATURE CHECKS PASSED!');
 }
 

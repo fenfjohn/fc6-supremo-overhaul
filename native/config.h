@@ -17,14 +17,78 @@ constexpr uint64_t kBpFurioso      = 9015275065144486ULL;
 constexpr uint64_t kBpExterminador = 9015275065495359ULL;
 constexpr uint64_t kBpFantasma     = 9015327923950609ULL;
 
+inline bool IsMedicComboBackpack(uint64_t backpackId) {
+    return backpackId == kBpMedic || backpackId == kBpFurioso;
+}
+
+inline bool NeedsAuxMedicAreaHeal(uint64_t backpackId) {
+    return backpackId == kBpTriada || backpackId == kBpFurioso;
+}
+
 // Special Supremo weapon item IDs (itemdescriptor.ndb)
 constexpr uint64_t kWpnArtilleryStrike = 9015341508499630ULL; // Exterminador rockets
 constexpr uint64_t kWpnPoisonStrike    = 9015402556686575ULL; // Fantasma poison salvo
+
+// Passive Air-Jump gadget item IDs (itemdescriptor.ndb)
+constexpr uint64_t kGadgetJetpackNoFire  = 9015993000000001ULL; // Custom no-fire Air Jump
+constexpr uint64_t kGadgetJetpackVanilla = 9015339878144484ULL; // Vanilla Furioso Air Jump
+
+// Fishing Rod GearGrid & slot column descriptor IDs (common.dbt.fcb)
+constexpr uint64_t kGearGridFishingRod = 9015387384439577ULL;
+constexpr uint64_t kLegacyFishingRifleColIds[4] = {
+    9015992000000017ULL,
+    9015992000000002ULL,
+    9015992000000005ULL,
+    9015992000000008ULL,
+};
+constexpr uint64_t kFishingRodModColIds[4] = {
+    9015992920000012ULL,
+    9015992920000015ULL,
+    9015992920000018ULL,
+    9015992920000021ULL,
+};
+
+inline bool ShouldResetFishingRodModColumn(
+    uint64_t gridDescId,
+    bool isReconcile,
+    uint32_t colIdx,
+    uint64_t colDescId,
+    int32_t elem0ChoiceIdx)
+{
+    if (gridDescId != kGearGridFishingRod || !isReconcile || colIdx < 3U || colIdx > 6U) {
+        return false;
+    }
+    if (colDescId == 0ULL) {
+        return true; // pre-mod vanilla save (only 3 top-row slots populated)
+    }
+    for (uint64_t legacyId : kLegacyFishingRifleColIds) {
+        if (colDescId == legacyId) {
+            return true;
+        }
+    }
+    for (uint64_t fishColId : kFishingRodModColIds) {
+        if (colDescId == fishColId && elem0ChoiceIdx < 0) {
+            return true;
+        }
+    }
+    return false;
+}
 
 // Fatal vs overridable damage/death stim hashes verified in FC_m64d3d12.dll
 constexpr uint32_t kHashQte       = 0x3AE8F878U;
 constexpr uint32_t kHashDeathZone = 0xE8CCD911U;
 constexpr uint32_t kHashFall1     = 0x8EA59B69U;
+
+// Verified CFCXCountersComponentPlayer::GetLifeState (vtable +0x138, RVA 0x016d93f0) &
+// IsAlive (vtable +0x150, RVA 0x01375220 -> returns lifeState == 0 || lifeState == 3).
+constexpr uint32_t kLifeState_Alive    = 0U; // Main HP ([+0x48]/[+0xF070]/[+0xF068]) > 0
+constexpr uint32_t kLifeState_Downed   = 1U; // Main HP == 0, critical buffer == 0, downed pool ([+0xF080]) > 0
+constexpr uint32_t kLifeState_Dead     = 2U; // All health pools == 0
+constexpr uint32_t kLifeState_Critical = 3U; // Main HP == 0, critical-health grace buffer ([+0xF078]) > 0 (still alive!)
+
+inline bool IsAliveLifeState(uint32_t lifeState) {
+    return lifeState == kLifeState_Alive || lifeState == kLifeState_Critical;
+}
 
 struct ModConfig {
     // [General]
@@ -35,6 +99,7 @@ struct ModConfig {
     float manualCancelDebounceSeconds     = 0.40f;  // prevent accidental instant cancel on activation press
     int   manualCancelKeyOverride         = 0;      // 0 = auto-detect Supremo key (fallback 0x5A 'Z')
     bool  manualCancelGamepadCombo        = true;   // LB + RB on XInput controller
+    bool  autoRepairFishingRodSlots       = true;   // auto-reset stale rifle / bad-v1.4 fishing rod mod columns on load
 
     // [Medic]
     bool  enableMedicCombo                = true;
@@ -51,6 +116,7 @@ struct ModConfig {
     bool  enableTriadorEnhancement        = true;
     bool  triadorGrantGladiadorOverheal   = true;
     bool  triadorContinuousAreaHeal       = true;   // run Medic 40 HP/s aura during Triador active window
+    bool  triadorPreserveLaVaritaAmmo     = true;   // keep remaining Triador clip rounds on La Varita when Triador ends (even at 0 reserve)
 
     // [SelfRevive]
     bool  enablePriorityOverride          = true;
@@ -120,6 +186,7 @@ inline ModConfig LoadConfigFromIni(const std::wstring& iniPath) {
     cfg.manualCancelDebounceSeconds = ReadIniFloat(L"General", L"ManualCancelDebounceSeconds", cfg.manualCancelDebounceSeconds, iniPath);
     cfg.manualCancelKeyOverride = ReadIniIntAutoBase(L"General", L"ManualCancelKeyOverride", cfg.manualCancelKeyOverride, iniPath);
     cfg.manualCancelGamepadCombo = ReadIniBool(L"General", L"ManualCancelGamepadCombo", cfg.manualCancelGamepadCombo, iniPath);
+    cfg.autoRepairFishingRodSlots = ReadIniBool(L"General", L"AutoRepairFishingRodSlots", cfg.autoRepairFishingRodSlots, iniPath);
 
     cfg.enableMedicCombo = ReadIniBool(L"Medic", L"EnableMedicCombo", cfg.enableMedicCombo, iniPath);
     cfg.medicEarlyLaunchOnAnimStart = ReadIniBool(L"Medic", L"EarlyLaunchOnAnimStart", cfg.medicEarlyLaunchOnAnimStart, iniPath);
@@ -134,6 +201,7 @@ inline ModConfig LoadConfigFromIni(const std::wstring& iniPath) {
     cfg.enableTriadorEnhancement = ReadIniBool(L"Triador", L"EnableTriadorEnhancement", cfg.enableTriadorEnhancement, iniPath);
     cfg.triadorGrantGladiadorOverheal = ReadIniBool(L"Triador", L"GrantGladiadorOverheal", cfg.triadorGrantGladiadorOverheal, iniPath);
     cfg.triadorContinuousAreaHeal = ReadIniBool(L"Triador", L"ContinuousAreaHeal", cfg.triadorContinuousAreaHeal, iniPath);
+    cfg.triadorPreserveLaVaritaAmmo = ReadIniBool(L"Triador", L"PreserveLaVaritaAmmo", cfg.triadorPreserveLaVaritaAmmo, iniPath);
 
     cfg.enablePriorityOverride = ReadIniBool(L"SelfRevive", L"EnablePriorityOverride", cfg.enablePriorityOverride, iniPath);
     cfg.overrideFall = ReadIniBool(L"SelfRevive", L"OverrideFall", cfg.overrideFall, iniPath);
@@ -148,6 +216,29 @@ inline ModConfig LoadConfigFromIni(const std::wstring& iniPath) {
 
     SanitizeConfig(cfg);
     return cfg;
+}
+
+inline uint32_t ComputePreservedLaVaritaAmmo(
+    const ModConfig& cfg,
+    bool isLocal,
+    bool isHunterVisionWeapon,
+    uint8_t modeBefore,
+    uint8_t modeAfter,
+    uint32_t ammoBefore,
+    uint32_t ammoAfter,
+    uint32_t magCapacity)
+{
+    if (!cfg.enableTriadorEnhancement || !cfg.triadorPreserveLaVaritaAmmo || !isLocal || !isHunterVisionWeapon) {
+        return 0U;
+    }
+    if (modeBefore != 0U || modeAfter != 1U || ammoBefore == 0U) {
+        return 0U;
+    }
+    const uint32_t desired = (magCapacity > 0U && ammoBefore > magCapacity) ? magCapacity : ammoBefore;
+    if (desired <= ammoAfter) {
+        return 0U;
+    }
+    return desired;
 }
 
 // ============================================================================
@@ -235,6 +326,243 @@ inline bool ShouldOverrideReviveForSelfRevive(
     return false;
 }
 
+inline bool ShouldSuppressDeepWaterReviveKill(
+    const ModConfig& cfg,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    bool isLocalSuperActive,
+    bool isSelfReviveInProgress)
+{
+    return cfg.enablePriorityOverride &&
+           cfg.overrideDrownAndSwim &&
+           hasSelfReviveFlag &&
+           (isSuperReady || isLocalSuperActive || isSelfReviveInProgress);
+}
+
+inline bool ShouldBlockSetIsDeadWhenDowned(
+    const ModConfig& cfg,
+    uint32_t lifeState,
+    bool isNullStim,
+    uint8_t bForce,
+    bool isAlwaysFatalStim,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    bool isLocalSuperActive,
+    bool isSelfReviveInProgress,
+    bool inDownedInvulWindow)
+{
+    if (!cfg.enablePriorityOverride || isAlwaysFatalStim) {
+        return false;
+    }
+    if (lifeState != kLifeState_Downed) {
+        return false;
+    }
+    if (isNullStim && bForce == 0) {
+        return ShouldSuppressDeepWaterReviveKill(
+            cfg, hasSelfReviveFlag, isSuperReady, isLocalSuperActive,
+            isSelfReviveInProgress);
+    }
+    if (bForce == 0 && (inDownedInvulWindow || isSelfReviveInProgress)) {
+        return true;
+    }
+    return false;
+}
+
+inline float ComputeClampedApplyDamage(
+    const ModConfig& cfg,
+    uint32_t lifeState,
+    float rawAmount,
+    float aliveHealthTotal,
+    float downedHealthPool,
+    bool isAlwaysFatalStim,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    bool hasPawn,
+    ReviveStimCause cause,
+    bool inDownedInvulWindow,
+    bool isSelfReviveInProgress,
+    bool* outBlocked = nullptr,
+    bool* outClamped = nullptr,
+    bool isSwimming = false,
+    bool* outWaterAutoSelfRevive = nullptr)
+{
+    if (outBlocked) *outBlocked = false;
+    if (outClamped) *outClamped = false;
+    if (outWaterAutoSelfRevive) *outWaterAutoSelfRevive = false;
+
+    if (rawAmount <= 0.0f || !cfg.enablePriorityOverride || isAlwaysFatalStim) {
+        return rawAmount;
+    }
+
+    if (lifeState == kLifeState_Downed) {
+        if (inDownedInvulWindow || isSelfReviveInProgress) {
+            if (outBlocked) *outBlocked = true;
+            return 0.0f;
+        }
+        return rawAmount;
+    }
+
+    if (IsAliveLifeState(lifeState) &&
+        ShouldOverrideReviveForSelfRevive(cfg, hasSelfReviveFlag, isSuperReady, hasPawn, false, cause))
+    {
+        const float safeAlive = (aliveHealthTotal > 0.0f) ? aliveHealthTotal : 0.0f;
+
+        // Swimming in deep water: CStateSwim cannot host ground-only CStateDown without softlocking on shore.
+        // Clamp lethal swimming damage to leave 1.0 HP (never poisoning CStateDown) and trigger genuine StartSuper!
+        if (isSwimming && cfg.overrideDrownAndSwim && safeAlive > 0.0f && rawAmount >= safeAlive) {
+            const float keepOneHpDamage = (safeAlive > 1.0f) ? (safeAlive - 1.0f) : 0.0f;
+            if (outClamped) *outClamped = true;
+            if (outWaterAutoSelfRevive) *outWaterAutoSelfRevive = true;
+            return keepOneHpDamage;
+        }
+
+        // On land: clamp overkill damage so alive+grace drains cleanly to enter genuine CStateDown (lifeState == 1)
+        // while preserving >99.9% of downedHealthPool ([+0xF080]).
+        if (downedHealthPool > 0.05f) {
+            const float margin = (downedHealthPool * 0.25f < 0.05f) ? (downedHealthPool * 0.25f) : 0.05f;
+            const float maxDownOnly = safeAlive + margin;
+            if (rawAmount > maxDownOnly) {
+                if (outClamped) *outClamped = true;
+                return maxDownOnly;
+            }
+        }
+    }
+
+    return rawAmount;
+}
+
+inline bool ShouldOverrideCanTriggerSuperWhenDowned(
+    const ModConfig& cfg,
+    bool isDowned,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    bool isWaterOrSwim = false,
+    bool isDownEntering = false,
+    bool allow81 = true,
+    bool allow91 = true)
+{
+    if (!cfg.enablePriorityOverride || !isDowned || !hasSelfReviveFlag || !isSuperReady) {
+        return false;
+    }
+    if (isWaterOrSwim) {
+        return true;
+    }
+    if (isDownEntering || !allow81 || !allow91) {
+        return false;
+    }
+    return true;
+}
+
+enum class WaterReviveFallbackAction : uint8_t {
+    None = 0,
+    TriggerStartSuperDirect,
+};
+
+inline WaterReviveFallbackAction EvaluateWaterSelfReviveFallback(
+    bool isDowned,
+    bool superActive,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    double keyPressSec,
+    double animStartSec,
+    double nowSec)
+{
+    if (!isDowned || superActive || !hasSelfReviveFlag || !isSuperReady || keyPressSec <= 0.0) {
+        return WaterReviveFallbackAction::None;
+    }
+    if (animStartSec >= keyPressSec) {
+        return ((nowSec - animStartSec) >= 1.80)
+            ? WaterReviveFallbackAction::TriggerStartSuperDirect
+            : WaterReviveFallbackAction::None;
+    }
+    return ((nowSec - keyPressSec) >= 0.30)
+        ? WaterReviveFallbackAction::TriggerStartSuperDirect
+        : WaterReviveFallbackAction::None;
+}
+
+enum class DownedSelfReviveAction : uint8_t {
+    None = 0,
+    PushVanillaSelfReviveTrigger,
+    TriggerStartSuperDirect,
+};
+
+inline DownedSelfReviveAction EvaluateDownedSelfReviveAction(
+    bool isDowned,
+    bool superActive,
+    bool inSuperState,
+    bool hasSelfReviveFlag,
+    bool isSuperReady,
+    bool isWaterOrSwim,
+    bool inDownState,
+    bool inDownEntering,
+    bool allow81,
+    bool allow91,
+    bool hasTrigger75,
+    bool keyPressWasEarlyUnready,
+    double keyPressSec,
+    double readySinceSec,
+    double nowSec)
+{
+    if (!isDowned || superActive || inSuperState || !hasSelfReviveFlag || !isSuperReady || keyPressSec <= 0.0) {
+        return DownedSelfReviveAction::None;
+    }
+    if (isWaterOrSwim) {
+        return ((nowSec - keyPressSec) >= 0.30)
+            ? DownedSelfReviveAction::TriggerStartSuperDirect
+            : DownedSelfReviveAction::None;
+    }
+    if (inDownEntering || !allow81 || !allow91) {
+        return DownedSelfReviveAction::None;
+    }
+    if (keyPressWasEarlyUnready && inDownState && !hasTrigger75 && (nowSec - keyPressSec) <= 3.0) {
+        return DownedSelfReviveAction::PushVanillaSelfReviveTrigger;
+    }
+    const double stallBase = (readySinceSec > keyPressSec) ? readySinceSec : keyPressSec;
+    return ((nowSec - stallBase) >= 2.50)
+        ? DownedSelfReviveAction::TriggerStartSuperDirect
+        : DownedSelfReviveAction::None;
+}
+
+inline bool ShouldInvokeDirectRequestReviveFallback(
+    bool isDowned,
+    bool inSuperState,
+    bool inDownEntering,
+    bool isWaterOrSwim,
+    bool alreadyRequested,
+    double selfReviveStartSuperSec,
+    double nowSec)
+{
+    if (!isDowned || alreadyRequested || selfReviveStartSuperSec <= 0.0 || inSuperState) {
+        return false;
+    }
+    if (!isWaterOrSwim && inDownEntering) {
+        return false;
+    }
+    return (nowSec - selfReviveStartSuperSec) >= 0.25;
+}
+
+inline bool ShouldTriggerStuckDownedRecovery(
+    uint32_t lifeState,
+    bool inDownState,
+    bool inDownEntering,
+    bool inSuperState,
+    double stuckSinceSec,
+    double lastRecoveryAttemptSec,
+    int attemptCount,
+    double nowSec)
+{
+    if (!IsAliveLifeState(lifeState) || !inDownState || inDownEntering || inSuperState) {
+        return false;
+    }
+    if (stuckSinceSec <= 0.0 || attemptCount >= 4) {
+        return false;
+    }
+    if ((nowSec - stuckSinceSec) < 0.75) {
+        return false;
+    }
+    return (lastRecoveryAttemptSec <= 0.0 || (nowSec - lastRecoveryAttemptSec) >= 0.75);
+}
+
 inline double GetSuperAnimProtectionSeconds(uint64_t backpackId, bool isDownedSelfRevive) {
     if (isDownedSelfRevive) return 4.85; // selfrevive_l = 4.8333s
     switch (backpackId) {
@@ -276,6 +604,149 @@ inline bool ShouldTriggerManualCancel(
     const bool keyEdge = keyNowDown && !keyPrevDown;
     const bool padEdge = cfg.manualCancelGamepadCombo && gamepadComboNow && !gamepadComboPrev;
     return keyEdge || padEdge;
+}
+
+enum class RetiredWaveDisposition : uint8_t {
+    KeepWaiting = 0,
+    DestroyWaveCleared,
+    DestroyWaveCompletedFlag,
+    DestroyTimeoutCancel,
+};
+
+inline RetiredWaveDisposition EvaluateRetiredAbilityWave(
+    bool abilityReadable,
+    uintptr_t pendingWavePtr,
+    bool waveCompletedFlag,
+    double ageSeconds,
+    double maxWaitSeconds = 3.0)
+{
+    if (!abilityReadable || pendingWavePtr == 0) {
+        return RetiredWaveDisposition::DestroyWaveCleared;
+    }
+    if (waveCompletedFlag) {
+        return RetiredWaveDisposition::DestroyWaveCompletedFlag;
+    }
+    if (ageSeconds >= maxWaitSeconds) {
+        return RetiredWaveDisposition::DestroyTimeoutCancel;
+    }
+    return RetiredWaveDisposition::KeepWaiting;
+}
+
+inline bool ShouldPollGamepadCancel(
+    const ModConfig& cfg,
+    bool gameWindowForeground,
+    bool superActive,
+    bool isDowned)
+{
+    return cfg.manualCancelGamepadCombo && gameWindowForeground && (superActive || isDowned);
+}
+
+inline bool EvaluateIsLocalPlayerEntity(
+    bool hasLocalPlayerMgr,
+    bool localMgrHasAnyPlayer,
+    bool foundInLocalPlayerMgr,
+    bool hasPlayerService,
+    bool serviceFoundPlayer,
+    bool serviceSaysLocal)
+{
+    if (hasLocalPlayerMgr && localMgrHasAnyPlayer) {
+        return foundInLocalPlayerMgr;
+    }
+    if (hasPlayerService && serviceFoundPlayer) {
+        return serviceSaysLocal;
+    }
+    return false;
+}
+
+inline bool ShouldSelfHealNoFireJetpack(
+    bool isLocal,
+    bool netValid,
+    bool isMaster,
+    bool validPassiveDesc,
+    uint64_t passiveGadgetId)
+{
+    (void)netValid;
+    (void)isMaster;
+    return isLocal &&
+           validPassiveDesc &&
+           passiveGadgetId == kGadgetJetpackNoFire;
+}
+
+enum class PassiveHealAction : uint8_t {
+    None = 0,
+    AddThenEquip,
+    DirectMapInsertThenEquip,
+    EquipOnly,
+};
+
+inline PassiveHealAction EvaluatePassiveGadgetHealAction(
+    bool isLocal,
+    bool netValid,
+    bool isMaster,
+    bool validPassiveDesc,
+    uint64_t passiveGadgetId,
+    uint64_t equippedSlot14Id,
+    bool hasInItemMap,
+    bool hasInPockets)
+{
+    if (!ShouldSelfHealNoFireJetpack(isLocal, netValid, isMaster, validPassiveDesc, passiveGadgetId)) {
+        return PassiveHealAction::None;
+    }
+    if (equippedSlot14Id == passiveGadgetId && hasInItemMap) {
+        return PassiveHealAction::None;
+    }
+    if (!hasInItemMap) {
+        return hasInPockets
+            ? PassiveHealAction::DirectMapInsertThenEquip
+            : PassiveHealAction::AddThenEquip;
+    }
+    return PassiveHealAction::EquipOnly;
+}
+
+inline bool ShouldInvokeStartSuperViaRpc(
+    bool netValid,
+    bool isMaster,
+    bool isReplica)
+{
+    return netValid && isReplica && !isMaster;
+}
+
+inline bool ShouldPreserveClientCooldownOnLateStopSync(
+    bool isLocal,
+    uint8_t repSuperActive,
+    uint8_t repStarted,
+    bool wasLocalAlreadyInactive,
+    double nowSec,
+    double lastClientManualCancelSec,
+    float prevReadyTime,
+    float postSyncReadyTime)
+{
+    if (!isLocal || repSuperActive != 0 || repStarted != 0 || !wasLocalAlreadyInactive) {
+        return false;
+    }
+    if (lastClientManualCancelSec <= 0.0 || (nowSec - lastClientManualCancelSec) > 40.0) {
+        return false;
+    }
+    return prevReadyTime > 0.0f && postSyncReadyTime > (prevReadyTime + 0.5f);
+}
+
+inline double GetMedicSalvoStageTimeoutSeconds(bool isCoopClient) {
+    return isCoopClient ? 2.20 : 1.50;
+}
+
+inline bool ShouldTriggerClientReplicatedSuper(
+    bool isLocal,
+    uint8_t superActive,
+    uint8_t bStarted,
+    double nowSec,
+    double lastSuperTriggerSec,
+    bool inLocalStartSuper = false)
+{
+    return isLocal &&
+           !inLocalStartSuper &&
+           superActive != 0 &&
+           bStarted != 0 &&
+           (nowSec - lastSuperTriggerSec) >= 0.50;
 }
 
 enum class MedicSalvoStage : uint8_t {

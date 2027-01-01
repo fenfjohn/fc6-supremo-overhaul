@@ -40,6 +40,21 @@ inline bool IsReadableMemory(uintptr_t addr, size_t size = sizeof(uintptr_t)) {
     return (addr + size) <= regionEnd && (addr + size) >= addr;
 }
 
+inline bool IsWritableMemory(uintptr_t addr, size_t size = sizeof(uintptr_t)) {
+    if (addr < 0x10000ULL || size == 0) return false;
+    MEMORY_BASIC_INFORMATION mbi{};
+    if (VirtualQuery(reinterpret_cast<const void*>(addr), &mbi, sizeof(mbi)) == 0) {
+        return false;
+    }
+    if (mbi.State != MEM_COMMIT) return false;
+    const DWORD badFlags = PAGE_NOACCESS | PAGE_GUARD;
+    if ((mbi.Protect & badFlags) != 0) return false;
+    const DWORD writableMask = PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
+    if ((mbi.Protect & writableMask) == 0) return false;
+    const uintptr_t regionEnd = reinterpret_cast<uintptr_t>(mbi.BaseAddress) + mbi.RegionSize;
+    return (addr + size) <= regionEnd && (addr + size) >= addr;
+}
+
 template <typename T>
 inline bool SafeRead(uintptr_t addr, T& out) {
     if (!IsReadableMemory(addr, sizeof(T))) return false;
@@ -49,11 +64,7 @@ inline bool SafeRead(uintptr_t addr, T& out) {
 
 template <typename T>
 inline bool SafeWrite(uintptr_t addr, const T& val) {
-    if (!IsReadableMemory(addr, sizeof(T))) return false;
-    MEMORY_BASIC_INFORMATION mbi{};
-    if (VirtualQuery(reinterpret_cast<const void*>(addr), &mbi, sizeof(mbi)) == 0) return false;
-    const DWORD writableMask = PAGE_READWRITE | PAGE_WRITECOPY | PAGE_EXECUTE_READWRITE | PAGE_EXECUTE_WRITECOPY;
-    if ((mbi.Protect & writableMask) == 0) return false;
+    if (!IsWritableMemory(addr, sizeof(T))) return false;
     std::memcpy(reinterpret_cast<void*>(addr), &val, sizeof(T));
     return true;
 }
@@ -172,16 +183,26 @@ inline bool InstallWithRipMovRax(
         return false;
     }
 
-    if (expectedPrologue && !VerifyBytes(targetAddr, expectedPrologue, stolenLen)) {
-        if (errBuf && errBufSize) {
-            const auto* actual = reinterpret_cast<const uint8_t*>(targetAddr);
-            std::snprintf(
-                errBuf, errBufSize,
-                "prologue mismatch at 0x%llX (actual: %02X %02X %02X %02X %02X %02X %02X %02X)",
-                static_cast<unsigned long long>(targetAddr),
-                actual[0], actual[1], actual[2], actual[3], actual[4], actual[5], actual[6], actual[7]);
+    if (expectedPrologue) {
+        const bool readable = IsReadableMemory(targetAddr, stolenLen);
+        const bool prefixOk = readable &&
+            std::memcmp(reinterpret_cast<const void*>(targetAddr), expectedPrologue, prefixLen + 3) == 0;
+        const bool suffixOk = readable && (suffixLen == 0 ||
+            std::memcmp(
+                reinterpret_cast<const void*>(targetAddr + prefixLen + 7),
+                expectedPrologue + prefixLen + 7,
+                suffixLen) == 0);
+        if (!prefixOk || !suffixOk) {
+            if (errBuf && errBufSize) {
+                const auto* actual = reinterpret_cast<const uint8_t*>(targetAddr);
+                std::snprintf(
+                    errBuf, errBufSize,
+                    "prologue mismatch (disp32-masked) at 0x%llX (actual: %02X %02X %02X %02X %02X %02X %02X %02X)",
+                    static_cast<unsigned long long>(targetAddr),
+                    actual[0], actual[1], actual[2], actual[3], actual[4], actual[5], actual[6], actual[7]);
+            }
+            return false;
         }
-        return false;
     }
 
     std::memcpy(entry.originalBytes, reinterpret_cast<const void*>(targetAddr), stolenLen);

@@ -1,9 +1,9 @@
 {
-  "builtAt": "2026-12-18T04:05:20.055Z",
+  "builtAt": "2026-12-24T01:44:30.305Z",
   "a3Filename": "SupremoOverhaul_Base.a3",
-  "a3SizeBytes": 10651,
-  "distPath": "E:\\fc6\\fc6_supremo_overhaul\\dist\\SupremoOverhaul_Base.a3",
-  "installerPath": "E:\\fc6\\fc6_gear_perk_studio\\tools\\FCModInstaller\\FCModInstaller\\ModifiedFilesFC6\\SupremoOverhaul_Base.a3",
+  "a3SizeBytes": 10854,
+  "distPath": "dist/SupremoOverhaul_Base.a3",
+  "installerPath": "ModifiedFilesFC6/SupremoOverhaul_Base.a3",
   "compositePlanName": "supremo_ultimate_buff",
   "compositePlanHashHex": "89EC5D64",
   "mergedBonuses": [
@@ -173,8 +173,12 @@
     {
       "id": "9015275065144486",
       "name": "Fire_Propagator",
-      "mode": "Furioso_VanillaDurationWithFire",
-      "airJumpDuration": 0.3
+      "mode": "Furioso_FullMedicParity_VanillaFlameAirJump",
+      "superDuration": 30,
+      "bonusPlan": "supremo_ultimate_buff",
+      "addedSelfRevivePassive": true,
+      "airJumpDuration": 0.3,
+      "airJumpItemId": "9015339878144484"
     },
     {
       "id": "9015555976633548",
@@ -278,6 +282,13 @@
     {
       "label": "Triada_Backpack_08_U",
       "collectionId": "9015398807078347",
+      "vanillaCount": 4,
+      "appendedCount": 25,
+      "finalCount": 29
+    },
+    {
+      "label": "Furioso_Backpack_03_U",
+      "collectionId": "9015398697322509",
       "vanillaCount": 4,
       "appendedCount": 25,
       "finalCount": 29

@@ -6,30 +6,36 @@ const zlib = require('zlib');
 const assert = require('assert');
 const { execFileSync } = require('child_process');
 
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const TAKEDOWN_DIR = process.env.FC6_TAKEDOWN_DIR || path.resolve(PROJECT_ROOT, '..', 'fc6_takedown_randomizer');
+const STUDIO_DIR = process.env.FC6_STUDIO_DIR || path.resolve(PROJECT_ROOT, '..', 'fc6_gear_perk_studio');
+
 const {
   FatArchive,
   COMMON_FAT,
   COMMON_DAT,
   INSTALLPKG_FAT,
   INSTALLPKG_DAT,
-} = require('E:/fc6/fc6_takedown_randomizer/src/fat_reader');
+} = require(path.join(TAKEDOWN_DIR, 'src', 'fat_reader'));
 const {
   parseNbcf,
   serializeNbcf,
   cloneNbcfNode,
   getField,
-} = require('E:/fc6/fc6_takedown_randomizer/src/nbcf');
+} = require(path.join(TAKEDOWN_DIR, 'src', 'nbcf'));
 const {
   crc32HexLE,
   id64ToHexLE,
   float32ToHexLE,
-} = require('E:/fc6/fc6_gear_perk_studio/compiler/build_mod');
+} = require(path.join(STUDIO_DIR, 'compiler', 'build_mod'));
 
-const PROJECT_ROOT = 'E:/fc6/fc6_supremo_overhaul';
-const DIST_A3 = path.join(PROJECT_ROOT, 'dist/SupremoOverhaul_Base.a3');
-const INSTALLER_A3 =
-  'E:/fc6/fc6_gear_perk_studio/tools/FCModInstaller/FCModInstaller/ModifiedFilesFC6/SupremoOverhaul_Base.a3';
-const FCB_CONVERTER = 'E:/fc6/fc6_gear_perk_studio/tools/FCBConverter/FCBConverter/FCBConverter.exe';
+const DIST_A3 = path.join(PROJECT_ROOT, 'dist', 'SupremoOverhaul_Base.a3');
+const INSTALLER_A3 = path.join(
+  process.env.FC6_INSTALLER_DIR || path.join(STUDIO_DIR, 'tools', 'FCModInstaller', 'FCModInstaller', 'ModifiedFilesFC6'),
+  'SupremoOverhaul_Base.a3'
+);
+const FCB_CONVERTER = process.env.FC6_FCB_CONVERTER ||
+  path.join(STUDIO_DIR, 'tools', 'FCBConverter', 'FCBConverter', 'FCBConverter.exe');
 const SCRATCH_DIR = path.join(PROJECT_ROOT, 'scratch');
 
 function readZipEntries(zipBuf) {
@@ -413,9 +419,28 @@ function main() {
     }
     console.log('[PASS] Medic & Triada SuperSkill (30s + supremo_ultimate_buff), Self-Revive Passive, and No-Fire Air Jump verified');
 
-    // 3e. Medic & Triada Skin Collections (29 unique items each, zero UnlockedByDefault modifications)
+    // 3d-2. Furioso (9015275065144486): full Medic parity while preserving vanilla flame Air Jump & 2.0s PostFx
+    {
+      const fur = findNbcfObjectsByHash(bpRoot, 0x59F2984F).find(o => hasNbcfFieldMatch(o, 0x8EDB0295, id64ToHexLE('9015275065144486')));
+      assert(fur, 'Missing Furioso (9015275065144486) in patched rpgbackpackdefinition.ndb');
+      const ss = fur.children.find(c => (c.hash >>> 0) === 0x6177B1D1);
+      assert.strictEqual(getField(ss, 0x604D9536).data.toString('hex').toUpperCase(), '01000000');
+      assert.strictEqual(getField(ss, 0xD1CF061F).data.toString('hex').toUpperCase(), float32ToHexLE(30.0));
+      assert.strictEqual(getField(ss, 0x6563D5F1).data.toString('hex').toUpperCase(), planHashHex);
+      assert.strictEqual(
+        getField(ss.children.find(c => (c.hash >>> 0) === 0x4B36BF11), 0x00C8E491).data.toString('hex').toUpperCase(),
+        float32ToHexLE(2.0),
+        'Furioso PostFx duration must remain 2.0s to avoid 30s flame screen flash'
+      );
+      const passive = fur.children.find(c => (c.hash >>> 0) === 0xE9D59D81);
+      assert(hasNbcfFieldMatch(passive.children.find(c => (c.hash >>> 0) === 0x3E1C833C), 0x5E237E06, 'F3F7EE48'), 'Furioso missing SelfRevive passive');
+      assert(hasNbcfFieldMatch(passive.children.find(c => (c.hash >>> 0) === 0x8CF76448), 0xBD865AD7, id64ToHexLE('9015339878144484')), 'Furioso must preserve vanilla flame Jetpack (9015339878144484)');
+      console.log('[PASS] Furioso SuperSkill (30s + supremo_ultimate_buff + 2.0s PostFx), Self-Revive Passive, and vanilla flame Air Jump (9015339878144484) verified');
+    }
+
+    // 3e. Medic, Triada & Furioso Skin Collections (29 unique items each, zero UnlockedByDefault modifications)
     const dbtRoot = patchedTrees.get('common.dbt.fcb');
-    for (const [label, colId] of [['Medic', '9015398698331579'], ['Triada', '9015398807078347']]) {
+    for (const [label, colId] of [['Medic', '9015398698331579'], ['Triada', '9015398807078347'], ['Furioso', '9015398697322509']]) {
       const colObj = findNbcfObjectsByHash(dbtRoot, 0xBB96607D).find(o => hasNbcfFieldMatch(o, 0x8EDB0295, id64ToHexLE(colId)));
       const list = colObj.children.find(c => (c.hash >>> 0) === 0xB31066E2).children;
       assert.strictEqual(list.length, 29, `${label} skin collection expected 29 items, got ${list.length}`);
@@ -423,7 +448,7 @@ function main() {
       assert.strictEqual(ids.size, 29, `${label} skin collection has duplicates!`);
     }
     assert(!replaceXmlTxt.includes('UnlockedByDefault'), 'Skin unlock states must remain untouched!');
-    console.log('[PASS] Medic & Triador look collections have 29 unique official skins & preserve vanilla unlock rules');
+    console.log('[PASS] Medic, Triador & Furioso look collections have 29 unique official skins & preserve vanilla unlock rules');
 
     // 3f. FCBConverter XML round-trip test on patched rpgbackpackdefinition.ndb (fast, small DB!)
     if (fs.existsSync(FCB_CONVERTER)) {

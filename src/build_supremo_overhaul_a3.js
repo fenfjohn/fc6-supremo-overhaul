@@ -3,30 +3,33 @@
 const fs = require('fs');
 const path = require('path');
 
+const PROJECT_ROOT = path.resolve(__dirname, '..');
+const TAKEDOWN_DIR = process.env.FC6_TAKEDOWN_DIR || path.resolve(PROJECT_ROOT, '..', 'fc6_takedown_randomizer');
+const STUDIO_DIR = process.env.FC6_STUDIO_DIR || path.resolve(PROJECT_ROOT, '..', 'fc6_gear_perk_studio');
+
 const {
   FatArchive,
   COMMON_FAT,
   COMMON_DAT,
   INSTALLPKG_FAT,
   INSTALLPKG_DAT,
-} = require('E:/fc6/fc6_takedown_randomizer/src/fat_reader');
+} = require(path.join(TAKEDOWN_DIR, 'src', 'fat_reader'));
 const {
   parseNbcf,
   getField,
-} = require('E:/fc6/fc6_takedown_randomizer/src/nbcf');
+} = require(path.join(TAKEDOWN_DIR, 'src', 'nbcf'));
 const {
   createZipBuffer,
   crc32HexLE,
   id64ToHexLE,
   float32ToHexLE,
   stringToNullTermHex,
-} = require('E:/fc6/fc6_gear_perk_studio/compiler/build_mod');
+} = require(path.join(STUDIO_DIR, 'compiler', 'build_mod'));
 
-const PROJECT_ROOT = 'E:/fc6/fc6_supremo_overhaul';
 const DIST_DIR = path.join(PROJECT_ROOT, 'dist');
 const SCRATCH_DIR = path.join(PROJECT_ROOT, 'scratch');
-const INSTALLER_DIR =
-  'E:/fc6/fc6_gear_perk_studio/tools/FCModInstaller/FCModInstaller/ModifiedFilesFC6';
+const INSTALLER_DIR = process.env.FC6_INSTALLER_DIR ||
+  path.join(STUDIO_DIR, 'tools', 'FCModInstaller', 'FCModInstaller', 'ModifiedFilesFC6');
 
 const A3_FILENAME = 'SupremoOverhaul_Base.a3';
 const MANIFEST_FILENAME = 'supremo_overhaul_base_manifest.json';
@@ -38,6 +41,7 @@ const COMPOSITE_PLAN_HASH_HEX = crc32HexLE(COMPOSITE_PLAN_NAME);
 
 const MEDIC_BP_ID = '9015275062337748';
 const TRIADA_BP_ID = '9015327812260798';
+const FURIOSO_BP_ID = '9015275065144486';
 const SELF_REVIVE_PLAN_NAME = 'flag_allowselfrevive';
 const SELF_REVIVE_PLAN_HASH_HEX = 'F3F7EE48';
 
@@ -77,6 +81,7 @@ const OFFICIAL_BACKPACK_LOOK_COLLECTIONS = [
 const RUSSIAN_UTILITY_BELT_LOOK_ID = '9015555994048121';
 const MEDIC_LOOK_COL_ID = '9015398698331579';
 const TRIADA_LOOK_COL_ID = '9015398807078347';
+const FURIOSO_LOOK_COL_ID = '9015398697322509';
 
 const SPX_TARGETS = [
   {
@@ -529,16 +534,66 @@ ${passiveBlock}
     });
   }
 
-  // 2. Furioso untouched + remaining 12 player backpacks get No-Fire Air Jump (preserving SuperSkills/BonusPlans)
+  // 2. Player Furioso (9015275065144486): full Medic parity (30s composite buff + Self-Revive),
+  //    preserving vanilla flame Air Jump (9015339878144484) and 2.0s PostFx duration.
+  //    LEM0020 variant (9015555976633548) stays untouched.
   for (const id of FURIOSO_IDS) {
     const bp = byId.get(id);
     if (!bp) throw new Error(`Missing Furioso backpack ${id}`);
-    manifest.push({
-      id,
-      name: readCStringField(bp, 0xD91FFFD3),
-      mode: 'Furioso_VanillaDurationWithFire',
-      airJumpDuration: 0.30,
-    });
+    const nm = readCStringField(bp, 0xD91FFFD3);
+    if (id === FURIOSO_BP_ID) {
+      const ss = bp.children.find(c => (c.hash >>> 0) === 0x6177B1D1);
+      if (
+        !ss ||
+        !getField(ss, 0xD1CF061F) ||
+        !getField(ss, 0xF999DC6B) ||
+        !getField(ss, 0x6563D5F1)
+      ) {
+        throw new Error(`Unexpected SuperSkill layout on Furioso (${id})`);
+      }
+      blocks.push(
+`      <!-- ${escapeXml(nm)} (${id}): 30s composite buff "${COMPOSITE_PLAN_NAME}" + Self-Revive; preserves vanilla flame Air Jump (9015339878144484) & 2.0s PostFx -->
+      <object hash="59F2984F">
+        <primaryKey hash="8EDB0295">${id64ToHexLE(id)}</primaryKey>
+        <object hash="6177B1D1">
+          <field hash="D1CF061F" type="BinHex">${duration30Hex}</field>
+          <field hash="F999DC6B" type="BinHex">${planStrHex}</field>
+          <field hash="6563D5F1" type="BinHex">${COMPOSITE_PLAN_HASH_HEX}</field>
+        </object>
+        <object hash="E9D59D81">
+          <object hash="3E1C833C" clearNodeBeforeInsert="1">
+            <object hash="7D9E97B2" addNode="1">
+              <field hash="595D0033" addNode="1" type="BinHex">${selfReviveStrHex}</field>
+              <field hash="5E237E06" addNode="1" type="BinHex">${SELF_REVIVE_PLAN_HASH_HEX}</field>
+            </object>
+            <object hash="7D9E97B2" addNode="1">
+              <field hash="5E237E06" addNode="1" type="BinHex">FFFFFFFF</field>
+            </object>
+            <object hash="7D9E97B2" addNode="1">
+              <field hash="5E237E06" addNode="1" type="BinHex">FFFFFFFF</field>
+            </object>
+          </object>
+        </object>
+      </object>`
+      );
+      manifest.push({
+        id,
+        name: nm,
+        mode: 'Furioso_FullMedicParity_VanillaFlameAirJump',
+        superDuration: 30.0,
+        bonusPlan: COMPOSITE_PLAN_NAME,
+        addedSelfRevivePassive: true,
+        airJumpDuration: 0.30,
+        airJumpItemId: '9015339878144484',
+      });
+    } else {
+      manifest.push({
+        id,
+        name: nm,
+        mode: 'Furioso_VanillaDurationWithFire',
+        airJumpDuration: 0.30,
+      });
+    }
   }
 
   for (const id of OTHER_AIRJUMP_BACKPACK_IDS) {
@@ -611,6 +666,7 @@ function buildDbtAllSkinsBlocks(commonFat) {
   for (const [label, colId] of [
     ['Medic_Backpack_04_U', MEDIC_LOOK_COL_ID],
     ['Triada_Backpack_08_U', TRIADA_LOOK_COL_ID],
+    ['Furioso_Backpack_03_U', FURIOSO_LOOK_COL_ID],
   ]) {
     const colEntry = byId.get(colId);
     const listObj = colEntry.children.find(c => (c.hash >>> 0) === 0xB31066E2);
@@ -763,7 +819,7 @@ function main() {
   </Games>
   <DefaultInclude>true</DefaultInclude>
   <Name>Supremo Overhaul - Air Jump, Composite Buffs, Self-Revive and All Skins</Name>
-  <Description>Replaces EnhancedAirJumpAllSupremos.a3. Grants boosted Air Jump (with No-Fire variant for non-Furioso Supremos), adds a 30s non-stacking composite buff (Gladiador + Furioso + Volta) to Medic and Triador, adds passive Self-Revive to Triador, zeroes self-revive cooldown and damage taken while downed/reviving with 6.0s post-revive invulnerability, and lets Medic and Triador equip all 29 official Supremo appearances (preserving vanilla skin unlock progression) with unlocked UI appearance grids.</Description>
+  <Description>Replaces EnhancedAirJumpAllSupremos.a3. Grants boosted Air Jump (Furioso keeps vanilla flame trail; all 14 other player Supremos gain clean No-Fire Air Jump), adds a 30s non-stacking composite buff (Gladiador + Furioso + Volta) to Medic, Triador and Furioso, adds passive Self-Revive to Triador and Furioso, zeroes self-revive cooldown and damage taken while downed/reviving with 6.0s post-revive invulnerability, and lets Medic, Triador and Furioso equip all 29 official Supremo appearances (preserving vanilla skin unlock progression) with unlocked UI appearance grids.</Description>
   <OwnCategory>Supremo Gameplay</OwnCategory>
   <Author>FC6 Custom Mod Suite</Author>
   <Pairs>
@@ -832,8 +888,8 @@ ${dbtRes.dbtBlocks.join('\n')}
       builtAt: new Date().toISOString(),
       a3Filename: A3_FILENAME,
       a3SizeBytes: a3Buf.length,
-      distPath: distA3,
-      installerPath: instA3,
+      distPath: `dist/${A3_FILENAME}`,
+      installerPath: `ModifiedFilesFC6/${A3_FILENAME}`,
       compositePlanName: COMPOSITE_PLAN_NAME,
       compositePlanHashHex: COMPOSITE_PLAN_HASH_HEX,
       mergedBonuses: tplRes.mergedAttrReport,
@@ -856,7 +912,7 @@ ${dbtRes.dbtBlocks.join('\n')}
       `iFireRate=${tplRes.poisonStrikeTuning.newFireRateFloat} RPM, fFireBurstTimespanOverride=${tplRes.poisonStrikeTuning.newBurstTimespanOverride.toFixed(2)}s`
     );
     console.log(`     - Backpacks updated: ${bpRes.manifest.length}`);
-    console.log(`     - Official skins appended to Medic & Triador collections: ${dbtRes.officialLookIds.length} total each`);
+    console.log(`     - Official skins appended to Medic, Triador & Furioso collections: ${dbtRes.officialLookIds.length} total each`);
     console.log(`     - Phoenix .spx grids unlocked: ${spxRes.spxReport.map(s => `${path.basename(s.path)}(${s.cols}x${s.oldRows}->${s.newRows})`).join(', ')}`);
   } finally {
     commonFat.close();

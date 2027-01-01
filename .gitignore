@@ -10,3 +10,7 @@ scratch/
 dist/*.zip
 dist/*.a3
 dist/native/*.dll
+
+# Local backups & Python bytecode
+backups/
+__pycache__/
